@@ -27,6 +27,8 @@ jobs:
       - run: |
           npm install
           # Réessaie en cas de panne réseau passagère (apt qui ne trouve pas les serveurs Ubuntu)
+          # Les dépôts Microsoft de la machine ne servent pas ici et ont déjà fait échouer apt (403)
+          sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/azure-cli*
           for i in 1 2 3; do npx playwright install --with-deps chromium && break; [ $i = 3 ] && exit 1; echo "Échec, nouvel essai dans 30 s"; sleep 30; done
       - name: Lire les grilles
         run: |

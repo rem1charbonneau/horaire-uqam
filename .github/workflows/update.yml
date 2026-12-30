@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 40
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy3.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -48,6 +48,8 @@ jobs:
           # Toujours installer le navigateur : si le cache date d'une ancienne version de Playwright,
           # la commande télécharge la bonne version (et ne fait rien si elle est déjà là).
           # Réessaie en cas de panne réseau passagère (apt qui ne trouve pas les serveurs Ubuntu)
+          # Les dépôts Microsoft de la machine ne servent pas ici et ont déjà fait échouer apt (403)
+          sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/azure-cli*
           for i in 1 2 3; do npx playwright install --with-deps chromium && break; [ $i = 3 ] && exit 1; echo "Échec, nouvel essai dans 30 s"; sleep 30; done
       - name: Reprendre les dernières données publiées (repli si une lecture échoue)
         run: |
@@ -83,5 +85,19 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+      # GitHub ne voit pas toujours l'artefact tout de suite : petite attente, puis jusqu'à 3 essais.
+      - run: sleep 15
       - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 45
+      - id: deploy2
+        if: steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: steps.deploy2.outcome == 'failure'
+        run: sleep 120
+      - id: deploy3
+        if: steps.deploy2.outcome == 'failure'
         uses: actions/deploy-pages@v4
